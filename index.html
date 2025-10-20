@@ -1,0 +1,419 @@
+-------------- example menu    
+-------------- example menu    
+-------------- example menu    
+-------------- example menu    
+-------------- example menu    
+-------------- example menu    
+
+    local dui = nil
+    local activeMenu = {}
+    local activeIndex = 1
+    local originalMenu = {}
+
+    -- Menu state tracking
+    local menuInitialized = false
+
+    -- Menu data with examples only
+    originalMenu = {
+        {
+            label = "Example Category 1",
+            type = 'submenu',
+            icon = 'ph-user',
+            submenu = {
+                { 
+                    label = 'Example Button 1', 
+                    type = 'button',
+                    onConfirm = function() 
+                        print("Example Button 1 pressed!")
+                        if dui then
+                            MachoSendDuiMessage(dui, json.encode({
+                                action = 'notify',
+                                message = "Example Button 1 activated!",
+                                type = 'success'
+                            }))
+                        end
+                    end 
+                },
+                { 
+                    label = 'Example Button 2', 
+                    type = 'button',
+                    onConfirm = function() 
+                        print("Example Button 2 pressed!")
+                        if dui then
+                            MachoSendDuiMessage(dui, json.encode({
+                                action = 'notify',
+                                message = "Example Button 2 activated!",
+                                type = 'info'
+                            }))
+                        end
+                    end 
+                },
+                { 
+                    label = 'Example Checkbox', 
+                    type = 'checkbox', 
+                    checked = false,
+                    onConfirm = function(setToggle) 
+                        print("Example Checkbox toggled:", setToggle)
+                        if dui then
+                            MachoSendDuiMessage(dui, json.encode({
+                                action = 'notify',
+                                message = "Checkbox " .. (setToggle and "enabled" or "disabled"),
+                                type = 'success'
+                            }))
+                        end
+                    end 
+                }
+            }
+        },
+        {
+            label = "Example Category 2",
+            type = 'submenu',
+            icon = 'ph-gear',
+            submenu = {
+                { 
+                    label = 'Example Slider', 
+                    type = 'slider', 
+                    min = 1, 
+                    max = 100, 
+                    value = 50,
+                    onConfirm = function(val) 
+                        print("Example Slider set to:", val)
+                        if dui then
+                            MachoSendDuiMessage(dui, json.encode({
+                                action = 'notify',
+                                message = "Value set to: " .. val,
+                                type = 'info'
+                            }))
+                        end
+                    end,
+                    onChange = function(val)
+                        print("Slider changed to:", val)
+                    end
+                },
+                {
+                    label = 'Example Scroll Menu',
+                    type = 'scroll',
+                    selected = 1,
+                    options = {
+                        { label = "Option 1", value = "opt1" },
+                        { label = "Option 2", value = "opt2" },
+                        { label = "Option 3", value = "opt3" },
+                        { label = "Option 4", value = "opt4" }
+                    },
+                    onConfirm = function(selectedOption)
+                        print("Selected:", selectedOption.label, selectedOption.value)
+                        if dui then
+                            MachoSendDuiMessage(dui, json.encode({
+                                action = 'notify',
+                                message = "Selected: " .. selectedOption.label,
+                                type = 'success'
+                            }))
+                        end
+                    end,
+                    onChange = function(selectedOption)
+                        print("Hovering over:", selectedOption.label)
+                    end
+                }
+            }
+        },
+        {
+            label = "Example Category 3",
+            type = 'submenu',
+            icon = 'ph-lightning',
+            submenu = {
+                { 
+                    label = 'Example Action 1', 
+                    type = 'button',
+                    onConfirm = function() 
+                        print("Example Action 1 executed!")
+                        if dui then
+                            MachoSendDuiMessage(dui, json.encode({
+                                action = 'notify',
+                                message = "Action 1 completed!",
+                                type = 'success'
+                            }))
+                        end
+                    end 
+                },
+                { 
+                    label = 'Example Action 2', 
+                    type = 'button',
+                    onConfirm = function() 
+                        print("Example Action 2 executed!")
+                        if dui then
+                            MachoSendDuiMessage(dui, json.encode({
+                                action = 'notify',
+                                message = "Action 2 completed!",
+                                type = 'info'
+                            }))
+                        end
+                    end 
+                },
+                { 
+                    label = 'Example Toggle Feature', 
+                    type = 'checkbox', 
+                    checked = false,
+                    onConfirm = function(setToggle) 
+                        print("Example Feature toggled:", setToggle)
+                        if dui then
+                            MachoSendDuiMessage(dui, json.encode({
+                                action = 'notify',
+                                message = "Feature " .. (setToggle and "enabled" or "disabled"),
+                                type = 'success'
+                            }))
+                        end
+                    end 
+                }
+            }
+        },
+        {
+            label = "Settings",
+            type = 'submenu',
+            icon = 'ph-gear-six',
+            submenu = {
+                { 
+                    label = 'Close Menu', 
+                    type = 'button', 
+                    onConfirm = function() 
+                        _G.clientMenuShowing = false
+                    end 
+                }
+            }
+        }
+    }
+
+    activeMenu = originalMenu
+
+    -- Safe copy for DUI
+    local function safeMenuCopy(menu)
+        local copy = {}
+        for i, v in ipairs(menu) do
+            local item = {
+                label = v.label or "",
+                type = v.type or ""
+            }
+            if v.icon then item.icon = v.icon end
+
+            if v.type == "scroll" then
+                item.options = {}
+                for _, opt in ipairs(v.options or {}) do
+                    if type(opt) == "table" then
+                        table.insert(item.options, {
+                            label = tostring(opt.label or ""),
+                            value = tostring(opt.value or opt.label or "")
+                        })
+                    else
+                        table.insert(item.options, { label = tostring(opt), value = tostring(opt) })
+                    end
+                end
+                if #item.options == 0 then
+                    item.options = {{ label = "(empty)", value = "(empty)" }}
+                end
+                local sel = v.selected or 1
+                if sel < 1 then sel = 1 end
+                if sel > #item.options then sel = #item.options end
+                item.selected = sel - 1 -- 0-based for JS
+            elseif v.type == "slider" then
+                item.min = v.min or 0
+                item.max = v.max or 100
+                item.value = v.value or item.min
+            elseif v.type == "checkbox" then
+                item.checked = v.checked == true
+            elseif v.type == "submenu" then
+                if type(v.submenu) == "table" then
+                    item.submenu = safeMenuCopy(v.submenu)
+                end
+            end
+            copy[i] = item
+        end
+        return copy
+    end
+
+    function setCurrent()
+        if dui and menuInitialized then
+            MachoSendDuiMessage(dui, json.encode({
+                action = 'setCurrent',
+                current = activeIndex,
+                menu = safeMenuCopy(activeMenu)
+            }))
+        end
+    end
+
+    local function isControlJustPressed(control)
+        return IsControlJustPressed(0, control) or IsDisabledControlJustPressed(0, control)
+    end
+
+    local function initializeMenu()
+        if not menuInitialized and dui then
+            menuInitialized = true
+            activeMenu = originalMenu
+            activeIndex = 1
+            
+            MachoSendDuiMessage(dui, json.encode({
+                action = 'setVisible',
+                visible = true
+            }))
+            
+            setCurrent()
+        end
+    end
+
+    local function closeMenu()
+        if dui then
+            MachoSendDuiMessage(dui, json.encode({
+                action = 'setVisible',
+                visible = false
+            }))
+        end
+        
+        menuInitialized = false
+    end
+
+    -- Main thread
+    CreateThread(function()
+        dui = MachoCreateDui("http://localhost:5173//")
+        
+        if dui then
+            MachoShowDui(dui)
+            Wait(500)
+            
+            -- Start with menu closed
+            MachoSendDuiMessage(dui, json.encode({
+                action = 'setVisible',
+                visible = false
+            }))
+        else
+            print("ERROR: Failed to create DUI!")
+            return
+        end
+
+        -- Menu toggle thread - only Page Down
+        CreateThread(function()
+            local lastPress = 0
+            while true do
+                if IsControlJustPressed(0, 11) then -- Page Down only
+                    local currentTime = GetGameTimer()
+                    if currentTime - lastPress > 200 then
+                        if _G.clientMenuShowing then
+                            _G.clientMenuShowing = false
+                        else
+                            _G.clientMenuShowing = true
+                        end
+                        lastPress = currentTime
+                    end
+                end
+                Wait(0)
+            end
+        end)
+
+        -- Main menu loop
+        local showing = false
+        local nestedMenus = {}
+        _G.clientMenuShowing = false
+
+        while true do
+            if _G.clientMenuShowing and not showing then
+                showing = true
+                initializeMenu()
+                nestedMenus = {}
+            elseif not _G.clientMenuShowing and showing then
+                showing = false
+                closeMenu()
+            end
+            
+            if showing then
+                EnableControlAction(0, 1, true) -- Mouse
+                EnableControlAction(0, 2, true) -- Mouse
+                DisableControlAction(0, 11, true) -- Page Down
+
+                if isControlJustPressed(187) then -- Arrow Down
+                    activeIndex = activeIndex + 1
+                    if activeIndex > #activeMenu then activeIndex = 1 end
+                    setCurrent()
+                    Wait(100)
+                elseif isControlJustPressed(188) then -- Arrow Up
+                    activeIndex = activeIndex - 1
+                    if activeIndex < 1 then activeIndex = #activeMenu end
+                    setCurrent()
+                    Wait(100)
+                elseif isControlJustPressed(189) then -- Left Arrow
+                    local activeData = activeMenu[activeIndex]
+                    if activeData.type == 'scroll' then
+                        activeData.selected = activeData.selected - 1
+                        if activeData.selected < 1 then activeData.selected = #activeData.options end
+                        setCurrent()
+                        if activeData.onChange then
+                            activeData.onChange(activeData.options[activeData.selected])
+                        end
+                    elseif activeData.type == 'slider' then
+                        activeData.value = math.max(activeData.min, activeData.value - 1)
+                        setCurrent()
+                        if activeData.onChange then
+                            activeData.onChange(activeData.value)
+                        end
+                    end
+                    Wait(100)
+                elseif isControlJustPressed(190) then -- Right Arrow
+                    local activeData = activeMenu[activeIndex]
+                    if activeData.type == 'scroll' then
+                        activeData.selected = activeData.selected + 1
+                        if activeData.selected > #activeData.options then activeData.selected = 1 end
+                        setCurrent()
+                        if activeData.onChange then
+                            activeData.onChange(activeData.options[activeData.selected])
+                        end
+                    elseif activeData.type == 'slider' then
+                        activeData.value = math.min(activeData.max, activeData.value + 1)
+                        setCurrent()
+                        if activeData.onChange then
+                            activeData.onChange(activeData.value)
+                        end
+                    end
+                    Wait(100)
+                elseif isControlJustPressed(191) then -- Enter
+                    local activeData = activeMenu[activeIndex]
+                    
+                    if activeData.type == 'submenu' then
+                        nestedMenus[#nestedMenus + 1] = { index = activeIndex, menu = activeMenu }
+                        if activeData.submenu then
+                            activeIndex = 1
+                            activeMenu = activeData.submenu
+                            setCurrent()
+                        end
+                    elseif activeData.type == 'button' then
+                        if activeData.onConfirm then
+                            activeData.onConfirm()
+                        end
+                    elseif activeData.type == 'checkbox' then
+                        activeData.checked = not activeData.checked
+                        setCurrent()
+                        if activeData.onConfirm then
+                            activeData.onConfirm(activeData.checked)
+                        end
+                    elseif activeData.type == 'scroll' then
+                        if activeData.onConfirm then
+                            local selectedIndex = activeData.selected
+                            activeData.onConfirm(activeData.options[selectedIndex])
+                        end
+                        setCurrent()
+                    elseif activeData.type == 'slider' then
+                        if activeData.onConfirm then
+                            activeData.onConfirm(activeData.value)
+                        end
+                        setCurrent()
+                    end
+                elseif isControlJustPressed(194) then -- Backspace
+                    local lastMenu = nestedMenus[#nestedMenus]
+                    if lastMenu then
+                        table.remove(nestedMenus)
+                        activeIndex = lastMenu.index
+                        activeMenu = lastMenu.menu
+                        setCurrent()
+                    else
+                        _G.clientMenuShowing = false
+                    end
+                end
+            end
+            Wait(0)
+        end
+    end)
